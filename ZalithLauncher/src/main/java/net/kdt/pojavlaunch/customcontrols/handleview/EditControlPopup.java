@@ -665,7 +665,7 @@ public class EditControlPopup {
         });
         mSpamDelayMsEditText.addTextChangedListener((SimpleTextWatcher) s -> {
             if (internalChanges) return;
-            int val = safeParseInt(s.toString(), 50);
+            int val = safeParseInt(s.toString(), 250);
             mCurrentlyEditedButton.getProperties().spamDelayMs = Math.max(10, Math.min(5000, val));
         });
         mDeferredKeysTextView.setOnClickListener(v -> showDeferredKeysDialog());

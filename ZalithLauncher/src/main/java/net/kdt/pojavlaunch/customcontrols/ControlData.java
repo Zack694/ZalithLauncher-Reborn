@@ -87,7 +87,7 @@ public class ControlData {
     public boolean isVoicechatMic = false;
     // --- Spam-Interval Deferred Keys properties (persisted in the control JSON) ---
     public boolean spamDelayEnabled = false;
-    public int spamDelayMs = 50;
+    public int spamDelayMs = 250;
     public int deferredKeyMask = 0;
     private float width;         //Dp instead of Px now
     private float height;        //Dp instead of Px now

@@ -44,6 +44,9 @@ public class ControlButton extends TextView implements ControlInterface {
     private final Handler mDeferredHandler = new Handler(Looper.getMainLooper());
     private boolean mDeferredPending = false;
     private boolean mDeferredHolding = false;
+    private boolean mInSpamMode = false;
+    private boolean mPressDeferredThisTap = false;
+    private long mLastTapDownMs = 0L;
     private final Runnable mDeferredReleaseRunnable = new Runnable() {
         @Override
         public void run() {
@@ -55,6 +58,7 @@ public class ControlButton extends TextView implements ControlInterface {
     private final Runnable mDeferredFireRunnable = new Runnable() {
         @Override
         public void run() {
+            mInSpamMode = false;
             if (!mDeferredPending) return;
             mDeferredPending = false;
             if (!mProperties.spamDelayEnabled || mProperties.deferredKeyMask == 0) return;
@@ -246,22 +250,35 @@ public class ControlButton extends TextView implements ControlInterface {
     public void sendKeyPresses(boolean isDown){
         if (!mProperties.isClicker) {
             final boolean useDeferred = mProperties.spamDelayEnabled && mProperties.deferredKeyMask != 0;
+            boolean deferThisTap = false;
             if (useDeferred) {
                 if (isDown) {
-                    // User tapped again: cancel any pending deferred switch so spamming stays uninterrupted
-                    mDeferredHandler.removeCallbacks(mDeferredFireRunnable);
-                    if (mDeferredHolding) {
-                        mDeferredHandler.removeCallbacks(mDeferredReleaseRunnable);
-                        mDeferredHolding = false;
-                        dispatchDeferredKeys(false);
+                    long now = android.os.SystemClock.uptimeMillis();
+                    long intervalMs = Math.max(10L, mProperties.spamDelayMs);
+                    // Only defer when taps arrive within the click interval (human thumb spam),
+                    // NOT on a single isolated tap.
+                    if (mInSpamMode || (mLastTapDownMs > 0L && (now - mLastTapDownMs) <= intervalMs)) {
+                        mInSpamMode = true;
+                        deferThisTap = true;
+                        mDeferredHandler.removeCallbacks(mDeferredFireRunnable);
+                        if (mDeferredHolding) {
+                            mDeferredHandler.removeCallbacks(mDeferredReleaseRunnable);
+                            mDeferredHolding = false;
+                            dispatchDeferredKeys(false);
+                        }
+                        mDeferredPending = true;
                     }
-                    mDeferredPending = true;
+                    mLastTapDownMs = now;
+                    mPressDeferredThisTap = deferThisTap;
+                } else {
+                    deferThisTap = mPressDeferredThisTap;
+                    mPressDeferredThisTap = false;
                 }
             }
 
-            // First pass: Process all non-deferred regular keyboard keys immediately
+            // First pass: Process regular keyboard keys (skip deferred slots only while in spam mode)
             for (int i = 0; i < mProperties.keycodes.length; i++) {
-                if (useDeferred && mProperties.isSlotDeferred(i)) continue;
+                if (deferThisTap && mProperties.isSlotDeferred(i)) continue;
                 int keycode = mProperties.keycodes[i];
                 if (keycode >= GLFW_KEY_UNKNOWN) {
                     sendKeyPress(keycode, CallbackBridge.getCurrentMods(), isDown);
@@ -269,16 +286,16 @@ public class ControlButton extends TextView implements ControlInterface {
                 }
             }
 
-            // Second pass: Process all non-deferred special keys (mouse buttons, etc.)
+            // Second pass: Process special keys (skip deferred slots only while in spam mode)
             for (int i = 0; i < mProperties.keycodes.length; i++) {
-                if (useDeferred && mProperties.isSlotDeferred(i)) continue;
+                if (deferThisTap && mProperties.isSlotDeferred(i)) continue;
                 int keycode = mProperties.keycodes[i];
                 if (keycode < GLFW_KEY_UNKNOWN) {
                     sendSpecialKey(keycode, isDown);
                 }
             }
 
-            if (useDeferred && !isDown && mDeferredPending) {
+            if (useDeferred && !isDown && mInSpamMode && mDeferredPending) {
                 mDeferredHandler.removeCallbacks(mDeferredFireRunnable);
                 long delayMs = Math.max(10L, mProperties.spamDelayMs);
                 mDeferredHandler.postDelayed(mDeferredFireRunnable, delayMs);
@@ -339,6 +356,9 @@ public class ControlButton extends TextView implements ControlInterface {
             dispatchDeferredKeys(false);
         }
         mDeferredPending = false;
+        mInSpamMode = false;
+        mPressDeferredThisTap = false;
+        mLastTapDownMs = 0L;
     }
 
     private long computeClickerDelayMs() {

@@ -168,6 +168,10 @@
     <string name="customctrl_voicechat">Voicechat (mic push-to-talk)</string>
     <string name="customctrl_clicker_min_cps">Min CPS</string>
     <string name="customctrl_clicker_max_cps">Max CPS</string>
+    <string name="customctrl_spam_delay">Spam Delay (Deferred Keys)</string>
+    <string name="customctrl_spam_delay_ms">Spam Delay (ms)</string>
+    <string name="customctrl_deferred_keys">Deferred Keys</string>
+    <string name="customctrl_deferred_keys_none">None</string>
     <string name="customctrl_forward_lock">Forward Lock</string>
     <string name="customctrl_absolute_tracking">Force Finger Tracking</string>
     <string name="controls_tip">Tap the gear icon to open the menu ⚙\nTap a button to customize: edit, resize, delete, or remap</string>

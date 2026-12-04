@@ -415,6 +415,52 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/editMaxCps_textView" />
 
+        <!-- SPAM DELAY (DEFERRED KEYS) SECTION -->
+        <Switch
+            android:id="@+id/checkboxSpamDelay"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/_36sdp"
+            android:text="@string/customctrl_spam_delay"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/editMaxCps"
+            tools:ignore="UseSwitchCompatOrMaterialXml" />
+
+        <TextView
+            android:id="@+id/editSpamDelayMs_textView"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/customctrl_spam_delay_ms"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/checkboxSpamDelay" />
+
+        <com.movtery.zalithlauncher.ui.view.AnimEditText
+            android:id="@+id/editSpamDelayMs"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:background="@drawable/background_edit_box"
+            android:gravity="center"
+            android:inputType="number"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/editSpamDelayMs_textView" />
+
+        <fr.spse.extended_view.ExtendedTextView
+            android:id="@+id/editDeferredKeys_textView"
+            android:layout_width="0dp"
+            android:layout_height="@dimen/_35sdp"
+            android:background="?attr/selectableItemBackground"
+            android:drawableEnd="@drawable/ic_spinner_arrow_right"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:paddingEnd="@dimen/_5sdp"
+            android:text="@string/customctrl_deferred_keys"
+            app:drawableEndIntegerScaling="true"
+            app:drawableEndSize="@dimen/_20sdp"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/editSpamDelayMs" />
+
         <!-- FORWARD LOCK SECTION -->
         <Switch
             android:id="@+id/checkboxForwardLock"
@@ -422,7 +468,7 @@
             android:layout_height="@dimen/_36sdp"
             android:text="@string/customctrl_forward_lock"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/editMaxCps"
+            app:layout_constraintTop_toBottomOf="@id/editDeferredKeys_textView"
             tools:ignore="UseSwitchCompatOrMaterialXml" />
 
         <Switch

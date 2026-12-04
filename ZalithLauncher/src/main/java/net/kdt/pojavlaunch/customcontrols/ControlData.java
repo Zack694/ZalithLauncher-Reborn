@@ -85,6 +85,10 @@ public class ControlData {
     /** When true, holding/toggling this button acts as push-to-talk: it records
      *  the microphone into the built-in game recording while pressed. */
     public boolean isVoicechatMic = false;
+    // --- Spam-Interval Deferred Keys properties (persisted in the control JSON) ---
+    public boolean spamDelayEnabled = false;
+    public int spamDelayMs = 50;
+    public int deferredKeyMask = 0;
     private float width;         //Dp instead of Px now
     private float height;        //Dp instead of Px now
 
@@ -183,6 +187,9 @@ public class ControlData {
         this.flickHumanizeSteps = controlData.flickHumanizeSteps;
         this.flickSensitivityScale = controlData.flickSensitivityScale;
         this.flickAutoAttack = controlData.flickAutoAttack;
+        this.spamDelayEnabled = controlData.spamDelayEnabled;
+        this.spamDelayMs = controlData.spamDelayMs;
+        this.deferredKeyMask = controlData.deferredKeyMask;
     }
 
     public static ControlData[] getSpecialButtons(Context context) {
@@ -223,6 +230,11 @@ public class ControlData {
     }
 
     // CHANGED: Inflate array to size 6 instead of 4
+    /** Returns true if the binding at slotIndex (0..5) should be deferred while spamming. */
+    public boolean isSlotDeferred(int slotIndex) {
+        return spamDelayEnabled && slotIndex >= 0 && slotIndex < 6 && ((deferredKeyMask & (1 << slotIndex)) != 0);
+    }
+
     private static int[] inflateKeycodeArray(int[] keycodes) {
         int[] inflatedArray = new int[]{GLFW_KEY_UNKNOWN, GLFW_KEY_UNKNOWN, GLFW_KEY_UNKNOWN, GLFW_KEY_UNKNOWN, GLFW_KEY_UNKNOWN, GLFW_KEY_UNKNOWN};
         System.arraycopy(keycodes, 0, inflatedArray, 0, Math.min(keycodes.length, 6));

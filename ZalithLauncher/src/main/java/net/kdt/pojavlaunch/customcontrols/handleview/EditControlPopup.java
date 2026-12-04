@@ -9,6 +9,7 @@ import android.animation.ObjectAnimator;
 import android.annotation.SuppressLint;
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -79,9 +80,9 @@ public class EditControlPopup {
             internalChanges = false;
         }
     };
-    protected EditText mNameEditText, mWidthEditText, mHeightEditText, mMinCpsEditText, mMaxCpsEditText;
+    protected EditText mNameEditText, mWidthEditText, mHeightEditText, mMinCpsEditText, mMaxCpsEditText, mSpamDelayMsEditText;
     @SuppressLint("UseSwitchCompatOrMaterialCode")
-    protected Switch mToggleSwitch, mPassthroughSwitch, mSwipeableSwitch, mForwardLockSwitch, mAbsoluteTrackingSwitch, mClickerSwitch, mVoicechatSwitch;
+    protected Switch mToggleSwitch, mPassthroughSwitch, mSwipeableSwitch, mForwardLockSwitch, mAbsoluteTrackingSwitch, mClickerSwitch, mVoicechatSwitch, mSpamDelaySwitch;
     protected Spinner mOrientationSpinner;
     protected TextView[] mKeycodeTextviews = new TextView[6]; // CHANGED: 4 -> 6
     protected SeekBar mStrokeWidthSeekbar, mCornerRadiusSeekbar, mAlphaSeekbar;
@@ -96,7 +97,8 @@ public class EditControlPopup {
     private ControlInterface mCurrentlyEditedButton;
     // Decorative textviews
     private TextView mOrientationTextView, mMappingTextView, mNameTextView,
-            mCornerRadiusTextView, mVisibilityTextView, mSizeTextview, mSizeXTextView, mMinCpsTextView, mMaxCpsTextView;
+            mCornerRadiusTextView, mVisibilityTextView, mSizeTextview, mSizeXTextView, mMinCpsTextView, mMaxCpsTextView,
+            mSpamDelayMsTextView, mDeferredKeysTextView;
 
 
     public EditControlPopup(Context context, ViewGroup parent) {
@@ -306,6 +308,10 @@ public class EditControlPopup {
         mMaxCpsEditText.setText(String.valueOf(data.maxCps));
         updateClickerUiState();
 
+        mSpamDelaySwitch.setChecked(data.spamDelayEnabled);
+        mSpamDelayMsEditText.setText(String.valueOf(data.spamDelayMs));
+        updateSpamDelayUiState();
+
         mDisplayInGameCheckbox.setChecked(data.displayInGame);
         mDisplayInMenuCheckbox.setChecked(data.displayInMenu);
 
@@ -318,6 +324,7 @@ public class EditControlPopup {
                 mKeycodeSpinners[i].setSelection(EfficientAndroidLWJGLKeycode.getIndexByValue(data.keycodes[i]) + mSpecialArray.size());
             }
         }
+        updateDeferredKeysSummary();
     }
 
     /**
@@ -341,6 +348,7 @@ public class EditControlPopup {
         mSwipeableSwitch.setVisibility(View.GONE);
         mPassthroughSwitch.setVisibility(View.GONE);
         mToggleSwitch.setVisibility(View.GONE);
+        hideSpamDelayUi();
     }
 
     /**
@@ -365,6 +373,7 @@ public class EditControlPopup {
         mSwipeableSwitch.setVisibility(View.GONE);
         mPassthroughSwitch.setVisibility(View.GONE);
         mToggleSwitch.setVisibility(View.GONE);
+        hideSpamDelayUi();
 
         mForwardLockSwitch.setVisibility(VISIBLE);
         mForwardLockSwitch.setChecked(data.forwardLock);
@@ -408,6 +417,8 @@ public class EditControlPopup {
         mVoicechatSwitch = mScrollView.findViewById(R.id.checkboxVoicechat);
         mMinCpsEditText = mScrollView.findViewById(R.id.editMinCps);
         mMaxCpsEditText = mScrollView.findViewById(R.id.editMaxCps);
+        mSpamDelaySwitch = mScrollView.findViewById(R.id.checkboxSpamDelay);
+        mSpamDelayMsEditText = mScrollView.findViewById(R.id.editSpamDelayMs);
 
         // CHANGED: Added spinner 5 and 6
         mKeycodeSpinners[0] = mScrollView.findViewById(R.id.editMapping_spinner_1);
@@ -447,6 +458,8 @@ public class EditControlPopup {
         mSizeXTextView = mScrollView.findViewById(R.id.editSize_x_textView);
         mMinCpsTextView = mScrollView.findViewById(R.id.editMinCps_textView);
         mMaxCpsTextView = mScrollView.findViewById(R.id.editMaxCps_textView);
+        mSpamDelayMsTextView = mScrollView.findViewById(R.id.editSpamDelayMs_textView);
+        mDeferredKeysTextView = mScrollView.findViewById(R.id.editDeferredKeys_textView);
 
         keyboardDialog = new KeyboardDialog(this.context);
     }
@@ -521,6 +534,12 @@ public class EditControlPopup {
             // Opt-in moment: ask for the mic permission when the user enables it,
             // so push-to-talk can actually capture audio while recording.
             if (isChecked) requestMicPermission();
+        });
+        mSpamDelaySwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (internalChanges) return;
+            mCurrentlyEditedButton.getProperties().spamDelayEnabled = isChecked;
+            updateSpamDelayUiState();
+            updateDeferredKeysSummary();
         });
         mForwardLockSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (internalChanges) return;
@@ -644,6 +663,12 @@ public class EditControlPopup {
             if (internalChanges) return;
             mCurrentlyEditedButton.getProperties().maxCps = Math.max(1, safeParseInt(s.toString(), 1));
         });
+        mSpamDelayMsEditText.addTextChangedListener((SimpleTextWatcher) s -> {
+            if (internalChanges) return;
+            int val = safeParseInt(s.toString(), 50);
+            mCurrentlyEditedButton.getProperties().spamDelayMs = Math.max(10, Math.min(5000, val));
+        });
+        mDeferredKeysTextView.setOnClickListener(v -> showDeferredKeysDialog());
 
         mSelectStrokeColor.setOnClickListener(v -> {
             mColorSelector.setAlphaEnabled(false);
@@ -694,6 +719,7 @@ public class EditControlPopup {
             mCurrentlyEditedButton.getProperties().keycodes[finalI] = EfficientAndroidLWJGLKeycode.getValueByIndex(mKeycodeSpinners[finalI].getSelectedItemPosition() - mSpecialArray.size());
         }
         mKeycodeTextviews[finalI].setText((String) mKeycodeSpinners[finalI].getSelectedItem());
+        updateDeferredKeysSummary();
     }
 
     private void updateClickerUiState() {
@@ -702,6 +728,70 @@ public class EditControlPopup {
         mMaxCpsTextView.setVisibility(visibility);
         mMinCpsEditText.setVisibility(visibility);
         mMaxCpsEditText.setVisibility(visibility);
+    }
+
+    private void updateSpamDelayUiState() {
+        int visibility = mCurrentlyEditedButton.getProperties().spamDelayEnabled ? VISIBLE : GONE;
+        mSpamDelayMsTextView.setVisibility(visibility);
+        mSpamDelayMsEditText.setVisibility(visibility);
+        mDeferredKeysTextView.setVisibility(visibility);
+    }
+
+    private void hideSpamDelayUi() {
+        mSpamDelaySwitch.setVisibility(GONE);
+        mSpamDelayMsTextView.setVisibility(GONE);
+        mSpamDelayMsEditText.setVisibility(GONE);
+        mDeferredKeysTextView.setVisibility(GONE);
+    }
+
+    private String getSlotDisplayName(int slotIndex) {
+        if (slotIndex < 0 || slotIndex >= mKeycodeSpinners.length) return "Slot " + (slotIndex + 1);
+        Object item = mKeycodeSpinners[slotIndex].getSelectedItem();
+        String label = item != null ? item.toString() : "UNKNOWN";
+        return "Key " + (slotIndex + 1) + ": " + label;
+    }
+
+    private void updateDeferredKeysSummary() {
+        if (mCurrentlyEditedButton == null || mDeferredKeysTextView == null) return;
+        ControlData data = mCurrentlyEditedButton.getProperties();
+        int mask = data.deferredKeyMask;
+        int slotCount = Math.min(data.keycodes.length, mKeycodeSpinners.length);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < slotCount; i++) {
+            if ((mask & (1 << i)) != 0) {
+                if (sb.length() > 0) sb.append(", ");
+                Object item = mKeycodeSpinners[i].getSelectedItem();
+                sb.append(item != null ? item.toString() : ("#" + (i + 1)));
+            }
+        }
+        String prefix = context.getString(R.string.customctrl_deferred_keys);
+        String summary = sb.length() > 0 ? sb.toString() : context.getString(R.string.customctrl_deferred_keys_none);
+        mDeferredKeysTextView.setText(prefix + ": " + summary);
+    }
+
+    private void showDeferredKeysDialog() {
+        if (mCurrentlyEditedButton == null) return;
+        ControlData data = mCurrentlyEditedButton.getProperties();
+        int slotCount = Math.min(data.keycodes.length, mKeycodeSpinners.length);
+        final CharSequence[] items = new CharSequence[slotCount];
+        final boolean[] checked = new boolean[slotCount];
+        for (int i = 0; i < slotCount; i++) {
+            items[i] = getSlotDisplayName(i);
+            checked[i] = (data.deferredKeyMask & (1 << i)) != 0;
+        }
+
+        new AlertDialog.Builder(context)
+                .setTitle(R.string.customctrl_deferred_keys)
+                .setMultiChoiceItems(items, checked, (dialog, which, isChecked) -> {
+                    if (isChecked) {
+                        data.deferredKeyMask |= (1 << which);
+                    } else {
+                        data.deferredKeyMask &= ~(1 << which);
+                    }
+                    updateDeferredKeysSummary();
+                })
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
     }
 
     private float safeParseFloat(String string) {

@@ -41,6 +41,29 @@ public class ControlButton extends TextView implements ControlInterface {
     protected boolean mIsToggled = false;
     protected boolean mIsPointerOutOfBounds = false;
     private final Handler mClickerHandler = new Handler(Looper.getMainLooper());
+    private final Handler mDeferredHandler = new Handler(Looper.getMainLooper());
+    private boolean mDeferredPending = false;
+    private boolean mDeferredHolding = false;
+    private final Runnable mDeferredReleaseRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!mDeferredHolding) return;
+            mDeferredHolding = false;
+            dispatchDeferredKeys(false);
+        }
+    };
+    private final Runnable mDeferredFireRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!mDeferredPending) return;
+            mDeferredPending = false;
+            if (!mProperties.spamDelayEnabled || mProperties.deferredKeyMask == 0) return;
+            mDeferredHolding = true;
+            dispatchDeferredKeys(true);
+            // Hold briefly (~1 frame) so Minecraft registers the deferred key press before releasing
+            mDeferredHandler.postDelayed(mDeferredReleaseRunnable, 16L);
+        }
+    };
     private final Runnable mClickerRunnable = new Runnable() {
         @Override
         public void run() {
@@ -222,19 +245,43 @@ public class ControlButton extends TextView implements ControlInterface {
     // triggering Android UI redraw (setActivated).
     public void sendKeyPresses(boolean isDown){
         if (!mProperties.isClicker) {
-            // First pass: Process all regular keyboard keys immediately
-            for(int keycode : mProperties.keycodes){
-                if(keycode >= GLFW_KEY_UNKNOWN){
+            final boolean useDeferred = mProperties.spamDelayEnabled && mProperties.deferredKeyMask != 0;
+            if (useDeferred) {
+                if (isDown) {
+                    // User tapped again: cancel any pending deferred switch so spamming stays uninterrupted
+                    mDeferredHandler.removeCallbacks(mDeferredFireRunnable);
+                    if (mDeferredHolding) {
+                        mDeferredHandler.removeCallbacks(mDeferredReleaseRunnable);
+                        mDeferredHolding = false;
+                        dispatchDeferredKeys(false);
+                    }
+                    mDeferredPending = true;
+                }
+            }
+
+            // First pass: Process all non-deferred regular keyboard keys immediately
+            for (int i = 0; i < mProperties.keycodes.length; i++) {
+                if (useDeferred && mProperties.isSlotDeferred(i)) continue;
+                int keycode = mProperties.keycodes[i];
+                if (keycode >= GLFW_KEY_UNKNOWN) {
                     sendKeyPress(keycode, CallbackBridge.getCurrentMods(), isDown);
                     CallbackBridge.setModifiers(keycode, isDown);
                 }
             }
 
-            // Second pass: Process all special keys (mouse buttons, etc.)
-            for(int keycode : mProperties.keycodes){
-                if(keycode < GLFW_KEY_UNKNOWN){
+            // Second pass: Process all non-deferred special keys (mouse buttons, etc.)
+            for (int i = 0; i < mProperties.keycodes.length; i++) {
+                if (useDeferred && mProperties.isSlotDeferred(i)) continue;
+                int keycode = mProperties.keycodes[i];
+                if (keycode < GLFW_KEY_UNKNOWN) {
                     sendSpecialKey(keycode, isDown);
                 }
+            }
+
+            if (useDeferred && !isDown && mDeferredPending) {
+                mDeferredHandler.removeCallbacks(mDeferredFireRunnable);
+                long delayMs = Math.max(10L, mProperties.spamDelayMs);
+                mDeferredHandler.postDelayed(mDeferredFireRunnable, delayMs);
             }
         }
 
@@ -260,6 +307,38 @@ public class ControlButton extends TextView implements ControlInterface {
 
     private void stopClickerLoop() {
         mClickerHandler.removeCallbacks(mClickerRunnable);
+    }
+
+    private void dispatchDeferredKeys(boolean isDown) {
+        if (mProperties == null || mProperties.keycodes == null) return;
+        for (int i = 0; i < mProperties.keycodes.length; i++) {
+            if (!mProperties.isSlotDeferred(i)) continue;
+            int keycode = mProperties.keycodes[i];
+            if (keycode >= GLFW_KEY_UNKNOWN) {
+                sendKeyPress(keycode, CallbackBridge.getCurrentMods(), isDown);
+                CallbackBridge.setModifiers(keycode, isDown);
+            }
+        }
+        for (int i = 0; i < mProperties.keycodes.length; i++) {
+            if (!mProperties.isSlotDeferred(i)) continue;
+            int keycode = mProperties.keycodes[i];
+            if (keycode < GLFW_KEY_UNKNOWN) {
+                sendSpecialKey(keycode, isDown);
+            }
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        stopClickerLoop();
+        mDeferredHandler.removeCallbacks(mDeferredFireRunnable);
+        mDeferredHandler.removeCallbacks(mDeferredReleaseRunnable);
+        if (mDeferredHolding) {
+            mDeferredHolding = false;
+            dispatchDeferredKeys(false);
+        }
+        mDeferredPending = false;
     }
 
     private long computeClickerDelayMs() {

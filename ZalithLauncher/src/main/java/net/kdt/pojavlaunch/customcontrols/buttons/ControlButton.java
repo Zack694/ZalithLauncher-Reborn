@@ -64,8 +64,8 @@ public class ControlButton extends TextView implements ControlInterface {
             if (!mProperties.spamDelayEnabled || mProperties.deferredKeyMask == 0) return;
             mDeferredHolding = true;
             dispatchDeferredKeys(true);
-            // Hold briefly (~1 frame) so Minecraft registers the deferred key press before releasing
-            mDeferredHandler.postDelayed(mDeferredReleaseRunnable, 16L);
+            // Hold for 1 full Minecraft tick (50ms, closer to a real thumb tap) so tick-polled inputs never drop
+            mDeferredHandler.postDelayed(mDeferredReleaseRunnable, 50L);
         }
     };
     private final Runnable mClickerRunnable = new Runnable() {

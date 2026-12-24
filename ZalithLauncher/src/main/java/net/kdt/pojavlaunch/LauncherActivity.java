@@ -457,6 +457,13 @@ public class LauncherActivity extends BaseActivity {
         Renderers.reloadRenderers(this, AllSettings.getRenderer().getValue(), true);
         setPageOpacity(AllSettings.getPageOpacity().getValue());
         VersionsManager.INSTANCE.refresh("LauncherActivity:onResume", false);
+        net.kdt.pojavlaunch.utils.DiscordRPC.updateLauncherPresence(this);
+    }
+
+    @Override
+    protected void onPause() {
+        net.kdt.pojavlaunch.utils.DiscordRPC.clear();
+        super.onPause();
     }
 
     @Override
@@ -476,6 +483,7 @@ public class LauncherActivity extends BaseActivity {
         ProgressKeeper.removeTaskCountListener(binding.progressLayout);
         ProgressKeeper.removeTaskCountListener(progressServiceKeeper);
 
+        net.kdt.pojavlaunch.utils.DiscordRPC.clear();
         getSupportFragmentManager().unregisterFragmentLifecycleCallbacks(fragmentCallbackListener);
         ContextExecutor.clearActivity();
     }

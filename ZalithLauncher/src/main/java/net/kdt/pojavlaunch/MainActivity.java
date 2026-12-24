@@ -436,6 +436,9 @@ public class MainActivity extends BaseActivity implements
 
         CallbackBridge.nativeSetWindowAttrib(LwjglGlfwKeycode.GLFW_FOCUSED, 1);
         CallbackBridge.nativeSetWindowAttrib(LwjglGlfwKeycode.GLFW_HOVERED, 1);
+        if (minecraftVersion != null) {
+            net.kdt.pojavlaunch.utils.DiscordRPC.updateGamePresence(this, minecraftVersion.getVersionName());
+        }
     }
 
     @Override
@@ -560,6 +563,11 @@ public class MainActivity extends BaseActivity implements
     protected void onDestroy() {
         launchRequested.set(false);
         LaunchGame.resetLaunchState();
+
+        try {
+            net.kdt.pojavlaunch.utils.DiscordRPC.clear();
+        } catch (Throwable ignored) {
+        }
 
         try {
             com.movtery.zalithlauncher.recorder.GameRecorder.getInstance().detach();

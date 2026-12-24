@@ -14,6 +14,7 @@ import com.movtery.zalithlauncher.setting.AllSettings
 import com.movtery.zalithlauncher.ui.fragment.CustomBackgroundFragment
 import com.movtery.zalithlauncher.ui.fragment.FragmentWithAnim
 import com.movtery.zalithlauncher.ui.fragment.settings.wrapper.BaseSettingsWrapper
+import com.movtery.zalithlauncher.ui.fragment.settings.wrapper.EditTextSettingsWrapper
 import com.movtery.zalithlauncher.ui.fragment.settings.wrapper.ListSettingsWrapper
 import com.movtery.zalithlauncher.ui.fragment.settings.wrapper.SeekBarSettingsWrapper
 import com.movtery.zalithlauncher.ui.fragment.settings.wrapper.SwitchSettingsWrapper
@@ -186,6 +187,29 @@ class LauncherSettingsFragment() : AbstractSettingsFragment(R.layout.settings_fr
             binding.notificationPermissionRequest
         )
         setupNotificationRequestPreference(notificationPermissionRequest)
+
+        SwitchSettingsWrapper(
+            context,
+            AllSettings.discordRpcEnabled,
+            binding.discordRpcLayout,
+            binding.discordRpcSwitch
+        ).setOnCheckedChangeListener { _, isChecked, listener ->
+            listener.onSave()
+            val act = requireActivity()
+            if (isChecked) {
+                net.kdt.pojavlaunch.utils.DiscordRPC.updateLauncherPresence(act)
+            } else {
+                net.kdt.pojavlaunch.utils.DiscordRPC.clear()
+            }
+        }
+
+        EditTextSettingsWrapper(
+            AllSettings.discordAppId,
+            binding.discordAppIdLayout,
+            binding.discordAppIdInput
+        ).setMaxLength(25).setOnTextChangedListener {
+            net.kdt.pojavlaunch.utils.DiscordRPC.updateLauncherPresence(requireActivity())
+        }
     }
 
     override fun slideIn(animPlayer: AnimPlayer) {

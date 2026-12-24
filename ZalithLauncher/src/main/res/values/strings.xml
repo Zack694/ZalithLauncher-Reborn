@@ -728,4 +728,9 @@
     <string name="recorder_saved">Recording saved: %1$s</string>
     <string name="modsync_permission_label">ModInj bridge access</string>
     <string name="modsync_permission_desc">Allows the ModInj companion app (signed with the same key) to manage selected mod files inside the launcher\'s game home.</string>
+    <string name="setting_discord_rpc_title">Discord Rich Presence</string>
+    <string name="setting_discord_rpc_desc">Show your launcher and Minecraft status on Discord using the installed Discord Android app (no token required).</string>
+    <string name="setting_discord_app_id_title">Discord Application ID</string>
+    <string name="setting_discord_app_id_desc">Paste your Application ID from discord.com/developers/applications to display your own app name and icon.</string>
+    <string name="setting_discord_app_id_hint">e.g. 1234567890123456789</string>
 </resources>

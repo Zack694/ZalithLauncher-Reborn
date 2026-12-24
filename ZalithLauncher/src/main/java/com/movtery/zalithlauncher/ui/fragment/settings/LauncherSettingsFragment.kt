@@ -21,6 +21,7 @@ import com.movtery.zalithlauncher.ui.fragment.settings.wrapper.SwitchSettingsWra
 import com.movtery.zalithlauncher.utils.CleanUpCache.Companion.start
 import com.movtery.zalithlauncher.utils.ZHTools
 import net.kdt.pojavlaunch.LauncherActivity
+import DiscordRPC
 import org.greenrobot.eventbus.EventBus
 
 class LauncherSettingsFragment() : AbstractSettingsFragment(R.layout.settings_fragment_launcher, SettingCategory.LAUNCHER) {
@@ -197,9 +198,9 @@ class LauncherSettingsFragment() : AbstractSettingsFragment(R.layout.settings_fr
             listener.onSave()
             val act = requireActivity()
             if (isChecked) {
-                net.kdt.pojavlaunch.utils.DiscordRPC.updateLauncherPresence(act)
+                DiscordRPC.updateLauncherPresence(act)
             } else {
-                net.kdt.pojavlaunch.utils.DiscordRPC.clear()
+                DiscordRPC.clear()
             }
         }
 
@@ -208,7 +209,7 @@ class LauncherSettingsFragment() : AbstractSettingsFragment(R.layout.settings_fr
             binding.discordAppIdLayout,
             binding.discordAppIdInput
         ).setMaxLength(25).setOnTextChangedListener {
-            net.kdt.pojavlaunch.utils.DiscordRPC.updateLauncherPresence(requireActivity())
+            DiscordRPC.updateLauncherPresence(requireActivity())
         }
     }
 

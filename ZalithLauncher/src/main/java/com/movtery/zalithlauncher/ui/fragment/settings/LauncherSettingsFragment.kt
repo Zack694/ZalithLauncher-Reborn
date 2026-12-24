@@ -14,12 +14,14 @@ import com.movtery.zalithlauncher.setting.AllSettings
 import com.movtery.zalithlauncher.ui.fragment.CustomBackgroundFragment
 import com.movtery.zalithlauncher.ui.fragment.FragmentWithAnim
 import com.movtery.zalithlauncher.ui.fragment.settings.wrapper.BaseSettingsWrapper
+import com.movtery.zalithlauncher.ui.fragment.settings.wrapper.EditTextSettingsWrapper
 import com.movtery.zalithlauncher.ui.fragment.settings.wrapper.ListSettingsWrapper
 import com.movtery.zalithlauncher.ui.fragment.settings.wrapper.SeekBarSettingsWrapper
 import com.movtery.zalithlauncher.ui.fragment.settings.wrapper.SwitchSettingsWrapper
 import com.movtery.zalithlauncher.utils.CleanUpCache.Companion.start
 import com.movtery.zalithlauncher.utils.ZHTools
 import net.kdt.pojavlaunch.LauncherActivity
+import net.kdt.pojavlaunch.utils.DiscordRPC
 import org.greenrobot.eventbus.EventBus
 
 class LauncherSettingsFragment() : AbstractSettingsFragment(R.layout.settings_fragment_launcher, SettingCategory.LAUNCHER) {
@@ -186,6 +188,29 @@ class LauncherSettingsFragment() : AbstractSettingsFragment(R.layout.settings_fr
             binding.notificationPermissionRequest
         )
         setupNotificationRequestPreference(notificationPermissionRequest)
+
+        SwitchSettingsWrapper(
+            context,
+            AllSettings.discordRpcEnabled,
+            binding.discordRpcLayout,
+            binding.discordRpcSwitch
+        ).setOnCheckedChangeListener { _, isChecked, listener ->
+            listener.onSave()
+            val act = requireActivity()
+            if (isChecked) {
+                DiscordRPC.updateLauncherPresence(act)
+            } else {
+                DiscordRPC.clear()
+            }
+        }
+
+        EditTextSettingsWrapper(
+            AllSettings.discordAppId,
+            binding.discordAppIdLayout,
+            binding.discordAppIdInput
+        ).setMaxLength(25).setOnTextChangedListener {
+            DiscordRPC.updateLauncherPresence(requireActivity())
+        }
     }
 
     override fun slideIn(animPlayer: AnimPlayer) {

@@ -150,6 +150,13 @@
     </application>
     <queries>
         <package android:name="net.kdt.pojavlaunch.ffmpeg"/>
+        <!-- Discord Social SDK: package visibility for the Discord app RPC service -->
+        <package android:name="com.discord"/>
+        <package android:name="com.discord.canary"/>
+        <package android:name="com.discord.ptb"/>
+        <intent>
+            <action android:name="com.discord.socialsdk.rpc.IDiscordRpcService" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
         </intent>

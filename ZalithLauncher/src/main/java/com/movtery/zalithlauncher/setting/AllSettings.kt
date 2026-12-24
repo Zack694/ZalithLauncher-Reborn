@@ -255,5 +255,11 @@ class AllSettings {
         val hotbarHeight = lazy {
             IntSettingUnit("hotbarHeight", Tools.currentDisplayMetrics.heightPixels / 4)
         }
+
+        @JvmStatic
+        val discordRpcEnabled = BooleanSettingUnit("discordRpcEnabled", true)
+
+        @JvmStatic
+        val discordAppId = StringSettingUnit("discordAppId", "")
     }
 }

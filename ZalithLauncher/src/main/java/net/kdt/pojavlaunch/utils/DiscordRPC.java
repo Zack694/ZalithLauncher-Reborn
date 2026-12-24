@@ -179,6 +179,7 @@ public final class DiscordRPC {
     }
 
     public static void clear() {
+        boolean wasInitialized = sInitialized;
         synchronized (DiscordRPC.class) {
             if (sPresenceTicker != null) {
                 sPresenceTicker.shutdownNow();
@@ -191,6 +192,9 @@ public final class DiscordRPC {
         sState = null;
         sLargeImageText = null;
         sStartTimestampMs = 0L;
+        if (!wasInitialized) {
+            return;
+        }
         try {
             DiscordSdkBridge.clearRichPresence();
         } catch (Throwable ignored) {}

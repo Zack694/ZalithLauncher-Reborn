@@ -322,6 +322,11 @@ public class MinecraftDownloader {
         int extractedCount = 0;
 
         for (File source : plan.declaredNatives) {
+            if (!source.isFile()) {
+                Logging.w("MinecraftDownloader", "Skipping missing native archive: " + source.getAbsolutePath());
+                extractedCount++;
+                continue;
+            }
             extractor.extractFromAar(source);
             extractedCount++;
 

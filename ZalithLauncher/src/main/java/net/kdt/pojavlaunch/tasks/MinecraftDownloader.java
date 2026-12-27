@@ -488,6 +488,9 @@ public class MinecraftDownloader {
         }
 
         String aarPath = org.apache.commons.io.FilenameUtils.removeExtension(libArtifactPath) + ".aar";
+        if (aarPath.contains("net/java/dev/jna/jna/") && aarPath.contains("-mojang")) {
+            aarPath = aarPath.replace("-mojang", "");
+        }
         String downloadUrl = baseRepository + aarPath;
         File targetFile = new File(ProfilePathHome.getLibrariesHome(), aarPath);
 

@@ -610,8 +610,12 @@ public final class JREUtils {
                     java.util.zip.ZipEntry be;
                     byte[] buf = new byte[8192];
                     while ((be = bzis.getNextEntry()) != null) {
-                        if (written.contains(be.getName())) continue;
-                        written.add(be.getName());
+                        String entryName = be.getName();
+                        if (entryName.startsWith("org/lwjgl/vulkan/") || "META-INF/MANIFEST.MF".equals(entryName)) {
+                            continue;
+                        }
+                        if (written.contains(entryName)) continue;
+                        written.add(entryName);
                         zout.putNextEntry(new java.util.zip.ZipEntry(be.getName()));
                         int r; while ((r = bzis.read(buf)) != -1) zout.write(buf, 0, r);
                         zout.closeEntry();

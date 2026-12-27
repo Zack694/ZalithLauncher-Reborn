@@ -132,7 +132,9 @@ class LaunchArgs(
         }
 
         if (versionSpecificNativesDir.exists()) {
-            args.add("-Djna.boot.library.path=${versionSpecificNativesDir.absolutePath}")
+            args.add("-Djna.boot.library.path=${versionSpecificNativesDir.absolutePath}:${PathManager.DIR_NATIVE_LIB}")
+        } else {
+            args.add("-Djna.boot.library.path=${PathManager.DIR_NATIVE_LIB}")
         }
 
         args.add("-Djava.library.path=${buildNativeLibraryPath(lwjglComponent)}")

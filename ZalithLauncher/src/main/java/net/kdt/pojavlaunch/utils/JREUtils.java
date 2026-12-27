@@ -290,6 +290,8 @@ public final class JREUtils {
         }
         if (AllSettings.getZinkPreferSystemDriver().getValue()) {
             envMap.put("POJAV_ZINK_PREFER_SYSTEM_DRIVER", "1");
+        } else {
+            envMap.putIfAbsent("TU_DEBUG", "sysmem");
         }
         if (AllSettings.getVsyncInZink().getValue()) {
             envMap.put("POJAV_VSYNC_IN_ZINK", "1");

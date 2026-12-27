@@ -155,8 +155,10 @@ public final class Tools {
             return yearPrefix >= 26;
         }
 
+        if (v.matches(".*(?:^|[-_])(26\\.[2-9]|2[7-9]\\.\\d+).*")) return true;
         if (v.contains("26.2")) return true;
         if (v.contains("26.3")) return true;
+        if (v.contains("26.4")) return true;
         if (v.contains("27.")) return true;
         if (v.contains("28.")) return true;
 

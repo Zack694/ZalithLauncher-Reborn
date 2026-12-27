@@ -1,8 +1,11 @@
 //
 // Created by Vera-Firefly on 17.01.2025.
+// Upgraded with ZL2 custom Vulkan driver diagnostics & loader support.
 //
 #include <EGL/egl.h>
+#include <stdarg.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 #include <dlfcn.h>
@@ -10,12 +13,36 @@
 #include "nsbypass.h"
 #include "GL/gl.h"
 
-//#define ADRENO_POSSIBLE
+#define DEFAULT_DRIVER_LIB "libvulkan_freedreno.so"
+
+static char g_driver_error[256];
+
+static void setDriverError(const char* fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(g_driver_error, sizeof(g_driver_error), fmt, args);
+    va_end(args);
+}
+
+const char* getCustomDriverError(void) {
+    return g_driver_error;
+}
+
 #ifdef ADRENO_POSSIBLE
 
-bool checkAdrenoGraphics() {
+static bool checkDriverGpuFamily(const char* vendor, const char* renderer, const char* gpu_family) {
+    if (!vendor || !renderer)
+        return false;
+    if (gpu_family && strcmp(gpu_family, "mali") == 0)
+        return strcmp(vendor, "ARM") == 0 && strstr(renderer, "Mali") != NULL;
+    if (gpu_family && strcmp(gpu_family, "any") == 0)
+        return true;
+    return strcmp(vendor, "Qualcomm") == 0 && strstr(renderer, "Adreno") != NULL;
+}
+
+bool checkAdrenoGraphics(const char* gpu_family) {
     EGLDisplay eglDisplay = eglGetDisplay(EGL_DEFAULT_DISPLAY);
-    if (eglDisplay == EGL_NO_DISPLAY || eglInitialize(eglDisplay, NULL, NULL) != EGL_TRUE) 
+    if (eglDisplay == EGL_NO_DISPLAY || eglInitialize(eglDisplay, NULL, NULL) != EGL_TRUE)
         return false;
 
     EGLint egl_attributes[] = {
@@ -46,40 +73,56 @@ bool checkAdrenoGraphics() {
     const char* vendor = (const char*)glGetString(GL_VENDOR);
     const char* renderer = (const char*)glGetString(GL_RENDERER);
 
-    bool is_adreno = (vendor && renderer && strcmp(vendor, "Qualcomm") == 0 && strstr(renderer, "Adreno") != NULL);
+    bool matches = checkDriverGpuFamily(vendor, renderer, gpu_family);
+    if (!matches) {
+        setDriverError("device GPU (vendor: %s, renderer: %s) does not match driver GPU family '%s'",
+                       vendor ? vendor : "unknown", renderer ? renderer : "unknown",
+                       (gpu_family && *gpu_family) ? gpu_family : "adreno");
+    }
 
     eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglDestroyContext(eglDisplay, context);
     // Do not call eglTerminate(eglDisplay) on EGL_DEFAULT_DISPLAY as it is shared process-wide.
 
-    return is_adreno;
+    return matches;
 }
 
-void* loadTurnipVulkan() {
-    if (!checkAdrenoGraphics())
-        return NULL;
+void* loadCustomVulkan(const char* driver_lib, const char* native_dir, const char* cache_dir, const char* gpu_family) {
+    g_driver_error[0] = '\0';
 
-    const char* native_dir = getenv("DRIVER_PATH");
-    const char* cache_dir = getenv("TMPDIR");
-
-    if (!native_dir) 
+    if (!checkAdrenoGraphics(gpu_family)) {
+        if (g_driver_error[0] == '\0')
+            setDriverError("unable to query the device GPU");
         return NULL;
+    }
 
-    if (!linker_ns_load(native_dir))
+    if (!native_dir || !*native_dir) {
+        setDriverError("DRIVER_PATH is empty");
         return NULL;
+    }
+
+    if (!linker_ns_load(native_dir)) {
+        setDriverError("failed to create driver namespace for %s", native_dir);
+        return NULL;
+    }
 
     void* linkerhook = linker_ns_dlopen("liblinkerhook.so", RTLD_LOCAL | RTLD_NOW);
-    if (!linkerhook)
+    if (!linkerhook) {
+        setDriverError("failed to load liblinkerhook.so: %s", dlerror() ? dlerror() : "unknown");
         return NULL;
+    }
 
-    void* turnip_driver_handle = linker_ns_dlopen("libvulkan_freedreno.so", RTLD_LOCAL | RTLD_NOW);
+    const char* target_driver = (driver_lib && *driver_lib) ? driver_lib : DEFAULT_DRIVER_LIB;
+    void* turnip_driver_handle = linker_ns_dlopen(target_driver, RTLD_LOCAL | RTLD_NOW);
     if (!turnip_driver_handle) {
+        setDriverError("failed to load %s: %s", target_driver, dlerror() ? dlerror() : "unknown");
         dlclose(linkerhook);
         return NULL;
     }
 
     void* dl_android = linker_ns_dlopen("libdl_android.so", RTLD_LOCAL | RTLD_LAZY);
     if (!dl_android) {
+        setDriverError("failed to load libdl_android.so");
         dlclose(linkerhook);
         dlclose(turnip_driver_handle);
         return NULL;
@@ -89,6 +132,7 @@ void* loadTurnipVulkan() {
     void (*linkerhookPassHandles)(void*, void*, void*) = dlsym(linkerhook, "linker_hook_set_handles");
 
     if (!linkerhookPassHandles || !android_get_exported_namespace) {
+        setDriverError("failed to resolve linkerhook / android_get_exported_namespace");
         dlclose(dl_android);
         dlclose(linkerhook);
         dlclose(turnip_driver_handle);
@@ -99,6 +143,7 @@ void* loadTurnipVulkan() {
 
     void* libvulkan = linker_ns_dlopen_unique(cache_dir, "libvulkan.so", RTLD_LOCAL | RTLD_NOW);
     if (!libvulkan) {
+        setDriverError("failed to load private libvulkan.so via linkerhook");
         dlclose(dl_android);
         dlclose(linkerhook);
         dlclose(turnip_driver_handle);
@@ -106,6 +151,10 @@ void* loadTurnipVulkan() {
     }
 
     return libvulkan;
+}
+
+void* loadTurnipVulkan() {
+    return loadCustomVulkan(getenv("DRIVER_LIB"), getenv("DRIVER_PATH"), getenv("TMPDIR"), getenv("DRIVER_GPU"));
 }
 
 #endif

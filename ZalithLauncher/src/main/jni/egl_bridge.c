@@ -46,6 +46,8 @@
 EGLConfig config;
 struct PotatoBridge potatoBridge;
 
+void* loadCustomVulkan(const char* driver_lib, const char* native_dir, const char* cache_dir, const char* gpu_family);
+const char* getCustomDriverError(void);
 void* loadTurnipVulkan();
 void calculateFPS();
 void bigcore_set_affinity();
@@ -87,6 +89,7 @@ EXTERNAL_API void* pojavGetCurrentContext() {
     if (pojav_environ->config_renderer == RENDERER_VIRGL)
         return virglGetCurrentContext();
 
+    if (br_get_current == NULL) return NULL;
     return br_get_current();
 }
 
@@ -99,15 +102,23 @@ static void set_vulkan_ptr(void* ptr) {
 void load_vulkan() {
     const char* zinkPreferSystemDriver = getenv("POJAV_ZINK_PREFER_SYSTEM_DRIVER");
     int deviceApiLevel = android_get_device_api_level();
-    if (zinkPreferSystemDriver == NULL && deviceApiLevel >= 28) {
+    if ((zinkPreferSystemDriver == NULL || strcmp(zinkPreferSystemDriver, "1") != 0) && deviceApiLevel >= 28) {
 #ifdef ADRENO_POSSIBLE
-        void* result = loadTurnipVulkan();
+        const char* driver_lib = getenv("DRIVER_LIB");
+        const char* driver_gpu = getenv("DRIVER_GPU");
+        const char* native_dir = getenv("DRIVER_PATH");
+        const char* cache_dir = getenv("TMPDIR");
+        void* result = loadCustomVulkan(driver_lib, native_dir, cache_dir, driver_gpu);
         if (result != NULL)
         {
-            printf("AdrenoSupp: Loaded Turnip, loader address: %p\n", result);
+            printf("DriverSupp: Loaded custom Vulkan driver (%s), loader address: %p\n",
+                   (driver_lib && *driver_lib) ? driver_lib : "libvulkan_freedreno.so", result);
             set_vulkan_ptr(result);
             return;
         }
+        const char* driverError = getCustomDriverError();
+        printf("DriverSupp: Custom Vulkan driver not used, falling back to system loader: %s\n",
+               (driverError && *driverError) ? driverError : "unknown reason");
 #endif
     }
 
@@ -198,10 +209,17 @@ EXTERNAL_API void pojavSetWindowHint(int hint, int value) {
             /* Nothing to do: initialization is handled in Java-side */
             // pojavInitVulkan();
             break;
-        case GLFW_OPENGL_API:
+        case GLFW_OPENGL_API: {
+            const char *renderer = getenv("POJAV_RENDERER");
+            if (renderer != NULL && !strncmp("opengles", renderer, 8)) {
+                pojav_environ->config_renderer = RENDERER_GL4ES;
+            } else if (renderer != NULL && !strcmp(renderer, "vulkan_zink")) {
+                pojav_environ->config_renderer = RENDERER_VK_ZINK;
+            }
             /* Nothing to do: initialization is called in pojavCreateContext */
             // pojavInitOpenGL();
             break;
+        }
         default:
             printf("GLFW: Unimplemented API 0x%x\n", value);
             abort();
@@ -279,6 +297,11 @@ void calculateFPS() {
         fps = frameCount;
         frameCount = 0;
     }
+}
+
+EXTERNAL_API JNIEXPORT void JNICALL
+Java_org_lwjgl_vulkan_VK_updateFps(ABI_COMPAT JNIEnv *env, ABI_COMPAT jclass thiz) {
+    calculateFPS();
 }
 
 EXTERNAL_API JNIEXPORT jint JNICALL

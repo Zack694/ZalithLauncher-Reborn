@@ -129,6 +129,11 @@ void load_vulkan() {
 }
 
 int pojavInitOpenGL() {
+    if (pojav_environ->config_renderer == RENDERER_VULKAN) {
+        printf("EGLBridge: Vulkan backend active, skipping OpenGL/EGL init\n");
+        return 0;
+    }
+
     const char *forceVsync = getenv("FORCE_VSYNC");
     if (forceVsync != NULL && !strcmp(forceVsync, "true"))
         pojav_environ->force_vsync = true;
@@ -313,6 +318,12 @@ EXTERNAL_API JNIEXPORT jlong JNICALL
 Java_org_lwjgl_vulkan_VK_getVulkanDriverHandle(ABI_COMPAT JNIEnv *env, ABI_COMPAT jclass thiz) {
     printf("EGLBridge: LWJGL-side Vulkan loader requested the Vulkan handle\n");
     return (jlong) maybe_load_vulkan();
+}
+
+EXTERNAL_API JNIEXPORT jlong JNICALL
+Java_org_lwjgl_vulkan_VK_getNativeWindowHandle(ABI_COMPAT JNIEnv *env, ABI_COMPAT jclass thiz) {
+    pojav_environ->config_renderer = RENDERER_VULKAN;
+    return (jlong)(uintptr_t) pojav_environ->pojavWindow;
 }
 
 EXTERNAL_API void pojavSwapInterval(int interval) {

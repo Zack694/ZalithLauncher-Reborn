@@ -611,7 +611,9 @@ public final class JREUtils {
                     byte[] buf = new byte[8192];
                     while ((be = bzis.getNextEntry()) != null) {
                         String entryName = be.getName();
-                        if (entryName.startsWith("org/lwjgl/vulkan/") || "META-INF/MANIFEST.MF".equals(entryName)) {
+                        if (entryName.startsWith("org/lwjgl/vulkan/")
+                                || entryName.startsWith("org/lwjgl/sdl/SDLVulkan")
+                                || "META-INF/MANIFEST.MF".equals(entryName)) {
                             continue;
                         }
                         if (written.contains(entryName)) continue;
@@ -623,7 +625,8 @@ public final class JREUtils {
                     java.util.Enumeration<? extends java.util.zip.ZipEntry> entries = zin.entries();
                     while (entries.hasMoreElements()) {
                         java.util.zip.ZipEntry ze = entries.nextElement();
-                        if (written.contains(ze.getName()) || ze.getName().startsWith("org/lwjgl/sdl/")) continue;
+                        if (written.contains(ze.getName())
+                                || (ze.getName().startsWith("org/lwjgl/sdl/") && !ze.getName().startsWith("org/lwjgl/sdl/SDLVulkan"))) continue;
                         written.add(ze.getName());
                         zout.putNextEntry(new java.util.zip.ZipEntry(ze.getName()));
                         try (java.io.InputStream in = zin.getInputStream(ze)) {

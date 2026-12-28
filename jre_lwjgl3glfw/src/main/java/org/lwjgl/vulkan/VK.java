@@ -242,4 +242,5 @@ public final class VK {
         return enabledExtensions;
     }
     public static native long getVulkanDriverHandle();
+    public static native long getNativeWindowHandle();
 }

@@ -243,4 +243,7 @@ public final class VK {
     }
     public static native long getVulkanDriverHandle();
     public static native long getNativeWindowHandle();
+
+    /** Called by LWJGL 3.4.1 KHRSwapchain.nvkQueuePresentKHR on each frame present. */
+    public static void updateFps() {}
 }

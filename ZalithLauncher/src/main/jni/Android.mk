@@ -47,6 +47,14 @@ include $(BUILD_SHARED_LIBRARY)
 
 
 include $(CLEAR_VARS)
+LOCAL_MODULE := vk_recorder_bridge
+LOCAL_LDLIBS := -ldl -llog -landroid
+LOCAL_SHARED_LIBRARIES := pojavexec
+LOCAL_CFLAGS := -O3 -fomit-frame-pointer
+LOCAL_SRC_FILES := vk_recorder_bridge.c
+include $(BUILD_SHARED_LIBRARY)
+
+include $(CLEAR_VARS)
 LOCAL_MODULE := exithook
 LOCAL_LDLIBS := -ldl -llog
 LOCAL_SHARED_LIBRARIES := bytehook pojavexec

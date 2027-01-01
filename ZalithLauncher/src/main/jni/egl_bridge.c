@@ -4,6 +4,7 @@
 #include <dlfcn.h>
 
 #include <stdbool.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -75,9 +76,56 @@ EXTERNAL_API void pojavTerminate() {
     }
 }
 
+static atomic_int g_vk_recorder_active = 0;
+static atomic_int g_vk_handoff_req_seq = 0;
+static atomic_int g_vk_handoff_done_seq = 0;
+
+EXTERNAL_API void vk_recorder_set_active(int active) {
+    atomic_store_explicit(&g_vk_recorder_active, active ? 1 : 0, memory_order_release);
+}
+
+EXTERNAL_API int vk_recorder_is_handoff_pending(void) {
+    if (atomic_load_explicit(&g_vk_recorder_active, memory_order_acquire) == 0) {
+        return 0;
+    }
+    int req = atomic_load_explicit(&g_vk_handoff_req_seq, memory_order_acquire);
+    int done = atomic_load_explicit(&g_vk_handoff_done_seq, memory_order_acquire);
+    return req != done ? 1 : 0;
+}
+
+EXTERNAL_API int vk_recorder_get_req_seq(void) {
+    return atomic_load_explicit(&g_vk_handoff_req_seq, memory_order_acquire);
+}
+
+EXTERNAL_API void vk_recorder_set_done_seq(int seq) {
+    atomic_store_explicit(&g_vk_handoff_done_seq, seq, memory_order_release);
+}
+
+EXTERNAL_API JNIEXPORT jboolean JNICALL
+Java_net_kdt_pojavlaunch_utils_JREUtils_awaitVulkanHandoff(ABI_COMPAT JNIEnv *env, ABI_COMPAT jclass clazz, jint timeoutMs) {
+    if (atomic_load_explicit(&g_vk_recorder_active, memory_order_acquire) == 0) {
+        return JNI_FALSE;
+    }
+    int target = atomic_load_explicit(&g_vk_handoff_req_seq, memory_order_acquire);
+    int waited = 0;
+    while (waited < timeoutMs) {
+        if (atomic_load_explicit(&g_vk_handoff_done_seq, memory_order_acquire) == target) {
+            return JNI_TRUE;
+        }
+        usleep(5000);
+        waited += 5;
+    }
+    return atomic_load_explicit(&g_vk_handoff_done_seq, memory_order_acquire) == target ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT void JNICALL Java_net_kdt_pojavlaunch_utils_JREUtils_setupBridgeWindow(JNIEnv* env, ABI_COMPAT jclass clazz, jobject surface) {
+    ANativeWindow* prev = pojav_environ->pojavWindow;
     pojav_environ->pojavWindow = ANativeWindow_fromSurface(env, surface);
     if (br_setup_window) br_setup_window();
+    if (pojav_environ->pojavWindow != prev &&
+        atomic_load_explicit(&g_vk_recorder_active, memory_order_acquire) != 0) {
+        atomic_fetch_add_explicit(&g_vk_handoff_req_seq, 1, memory_order_acq_rel);
+    }
 }
 
 JNIEXPORT void JNICALL
@@ -317,7 +365,19 @@ Java_org_lwjgl_glfw_CallbackBridge_getCurrentFps(JNIEnv *env, jclass clazz) {
 EXTERNAL_API JNIEXPORT jlong JNICALL
 Java_org_lwjgl_vulkan_VK_getVulkanDriverHandle(ABI_COMPAT JNIEnv *env, ABI_COMPAT jclass thiz) {
     printf("EGLBridge: LWJGL-side Vulkan loader requested the Vulkan handle\n");
-    return (jlong) maybe_load_vulkan();
+    void* real_vk = maybe_load_vulkan();
+    if (real_vk != NULL) {
+        void* bridge = dlopen("libvk_recorder_bridge.so", RTLD_LAZY | RTLD_LOCAL);
+        if (bridge != NULL) {
+            void (*init_fn)(void*) = (void (*)(void*)) dlsym(bridge, "vk_recorder_bridge_init");
+            if (init_fn != NULL) {
+                init_fn(real_vk);
+                printf("EGLBridge: Vulkan recorder handoff bridge active\n");
+                return (jlong)(uintptr_t) bridge;
+            }
+        }
+    }
+    return (jlong)(uintptr_t) real_vk;
 }
 
 EXTERNAL_API JNIEXPORT jlong JNICALL

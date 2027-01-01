@@ -1077,12 +1077,20 @@ public final class GameRecorder {
             // Hand the display back to the native renderer.
             safeSetupBridge(displaySurface);
 
-            // Give native a moment to switch off our capture surface before we
-            // release it (it still holds it as its ANativeWindow for a frame or two).
+            // Wait for Vulkan to finish switching back to the display surface
+            // before releasing captureSurface; on OpenGL awaitVulkanHandoff
+            // returns false immediately and falls back to the short grace sleep.
+            boolean vkSwitched = false;
             try {
-                Thread.sleep(STOP_GRACE_MS);
-            } catch (InterruptedException ignored) {
-                Thread.currentThread().interrupt();
+                vkSwitched = JREUtils.awaitVulkanHandoff(500);
+            } catch (Throwable ignored) {
+            }
+            if (!vkSwitched) {
+                try {
+                    Thread.sleep(STOP_GRACE_MS);
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                }
             }
 
             releaseEverything();

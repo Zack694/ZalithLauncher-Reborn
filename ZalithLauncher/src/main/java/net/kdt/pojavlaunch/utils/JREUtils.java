@@ -949,6 +949,7 @@ public final class JREUtils {
     public static native void setLdLibraryPath(String ldLibraryPath);
     public static native void setupBridgeWindow(Object surface);
     public static native void releaseBridgeWindow();
+    public static native boolean awaitVulkanHandoff(int timeoutMs);
     public static native void initializeGameExitHook();
     public static native void setupExitMethod(Context context);
     public static native int[] renderAWTScreenFrame();
